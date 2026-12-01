@@ -463,6 +463,15 @@ This section lists the commands run to build and test this release, with their o
 Rust ran with the GNU toolchain (`cargo +1.95.0-x86_64-pc-windows-gnu`), because that machine has no
 Visual Studio C++ linker. Docker isn't installed there, so the image is built and exercised in CI.
 
+### CI (GitHub Actions, ubuntu-24.04, [run 46673977438](https://github.com/Nicod3mo/Floorproof/actions/runs/46673977438))
+
+| Job | Outcome |
+|---|---|
+| Rust comparator: fmt, clippy with warnings denied, tests | Pass, 81 tests |
+| Go service: gofmt, vet, tests, demo drift check, tests against the real comparator | Pass |
+| Web build | Pass |
+| Image, smoke check and browser test | Pass: image built; `smoke: ok` against the container on `PORT=9090`; the accepted decision kept after `docker restart` and in a new container on a root-owned volume; the server runs as uid 10001; Playwright 6 passed (2.4 min) |
+
 ## Reference
 
 The fixture geometry follows Spark's
