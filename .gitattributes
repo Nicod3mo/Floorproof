@@ -1,0 +1,14 @@
+# Normalise text to LF in the repository and in every checkout, Windows
+# included, so shell scripts and the Docker entrypoint keep working.
+* text=auto eol=lf
+
+# Binary files: never convert or diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.db binary

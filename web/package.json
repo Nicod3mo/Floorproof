@@ -1,0 +1,25 @@
+{
+  "name": "floorproof-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Floorproof review UI: Three.js + Spark Gaussian-splat reveal gallery for store resets.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:smoke": "playwright test"
+  },
+  "dependencies": {
+    "@sparkjsdev/spark": "2.4.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "vite": "8.4.0"
+  }
+}

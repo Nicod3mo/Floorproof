@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0f14" />
+    <meta
+      name="description"
+      content="Floorproof compares a planned store reset with the observed floor in a 3D reveal gallery and turns every discrepancy into a punch list."
+    />
+    <title>Floorproof</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div id="app">
+      <p class="boot">Loading Floorproof&hellip;</p>
+    </div>
+    <noscript><p class="boot">Floorproof needs JavaScript to run.</p></noscript>
+
+    <!--
+      Static page markup lives in templates. Scripts clone them and insert
+      review data only through textContent / setAttribute, never as HTML.
+    -->
+
+    <template id="tpl-brand">
+      <a class="brand" href="/" aria-label="Floorproof home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect width="32" height="32" rx="7" fill="#132029" />
+          <rect x="6" y="7" width="20" height="18" rx="2" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="3 2" />
+          <path d="M16 7h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-8z" fill="#2dd4bf" />
+          <path d="M16 4v24" stroke="#e6edf3" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">Floorproof</span>
+      </a>
+    </template>
+
+    <template id="tpl-landing">
+      <div class="page page--landing">
+        <header class="topbar topbar--landing">
+          <div data-slot="brand"></div>
+        </header>
+        <main id="main" class="landing" tabindex="-1">
+          <section class="hero" aria-labelledby="hero-title">
+            <p class="eyebrow">Store reset sign-off</p>
+            <h1 id="hero-title">Floorproof</h1>
+            <p class="lede">
+              Compare the planned floor with the observed floor in one 3D gallery, fly to every discrepancy and
+              export the punch list.
+            </p>
+          </section>
+
+          <div class="landing-grid">
+            <section class="card card--demo" aria-labelledby="demo-heading">
+              <h2 id="demo-heading">Try the demo</h2>
+              <p>
+                A boutique reset checked against a <strong>synthetic survey</strong> (generated demo data, not a real
+                scan). It has one missing rack, one added table and a promo pedestal that moved 1.20&nbsp;m.
+              </p>
+              <button id="open-demo" class="btn btn--primary btn--large" type="button">Open the demo review</button>
+              <p id="demo-error" class="form-error" role="alert"></p>
+            </section>
+
+            <section class="card card--import" aria-labelledby="import-heading">
+              <h2 id="import-heading">Import your survey</h2>
+              <p class="card-intro">
+                Upload the planned manifest and the observed manifest from your own survey. Both must use the same
+                coordinate frame.
+              </p>
+              <form id="import-form" class="import-form" novalidate>
+                <div class="field">
+                  <label for="planned-file">Planned manifest <span class="field-hint">JSON</span></label>
+                  <input id="planned-file" name="planned" type="file" accept=".json,application/json" required />
+                </div>
+                <div class="field">
+                  <label for="observed-file">Observed manifest <span class="field-hint">JSON</span></label>
+                  <input id="observed-file" name="observed" type="file" accept=".json,application/json" required />
+                </div>
+                <div class="field">
+                  <label for="review-title">Review title <span class="field-hint">optional</span></label>
+                  <input id="review-title" name="title" type="text" maxlength="200" autocomplete="off" placeholder="Store 214, spring reset" />
+                </div>
+                <p id="import-error" class="form-error" role="alert"></p>
+                <button class="btn btn--primary" type="submit">Compare and open review</button>
+              </form>
+            </section>
+          </div>
+
+          <section class="how" aria-labelledby="how-heading">
+            <h2 id="how-heading">How a review works</h2>
+            <ol class="how-steps">
+              <li>
+                <h3>Match</h3>
+                <p>Fixtures are matched by their stable ID across the planned and observed manifests.</p>
+              </li>
+              <li>
+                <h3>Compare</h3>
+                <p>
+                  An ID missing from the survey is <em>missing</em>, a new ID is <em>added</em>, and a fixture whose
+                  horizontal displacement is strictly greater than 0.25&nbsp;m is <em>moved</em>.
+                </p>
+              </li>
+              <li>
+                <h3>Sign off</h3>
+                <p>Drag the reveal divider, fly to each finding, accept what is fine and export the open punch list.</p>
+              </li>
+            </ol>
+          </section>
+
+          <section class="schema" aria-labelledby="schema-heading">
+            <h2 id="schema-heading">Manifest format</h2>
+            <p>
+              Each file is one <code>floorproof.manifest.v1</code> object. Units are metres, <code>y</code> is up and
+              the horizontal plane is <code>x</code>&ndash;<code>z</code>. <code>position</code> is the centre of the
+              fixture's footprint at its base.
+            </p>
+            <pre class="code"><code>{
+  "schema": "floorproof.manifest.v1",
+  "frame": "store-214-ground-floor",
+  "label": "Spring reset survey",
+  "source": "survey",
+  "room": { "width": 12, "depth": 8, "height": 3.2 },
+  "items": [
+    {
+      "id": "PED-01",
+      "type": "pedestal",
+      "dimensions": { "width": 0.8, "depth": 0.8, "height": 0.9 },
+      "position": { "x": 6.4, "y": 0, "z": 5.4 },
+      "color": "#e63946"
+    }
+  ]
+}</code></pre>
+            <ul class="schema-rules">
+              <li>Both manifests must share the same <code>frame</code>; IDs must be unique within a manifest.</li>
+              <li>
+                Known types render as dedicated fixtures: <code>shelving</code>, <code>rack</code>, <code>table</code>,
+                <code>pedestal</code>, <code>mannequin</code>, <code>fitting-room</code>, <code>register</code>. Any
+                other type renders as a coloured box.
+              </li>
+              <li>
+                <code>room</code> is optional and spans <code>x</code> 0&ndash;width and <code>z</code> 0&ndash;depth.
+                Unknown fields are rejected.
+              </li>
+            </ul>
+          </section>
+        </main>
+        <footer class="footer"><p>Floorproof &middot; MIT licence</p></footer>
+      </div>
+    </template>
+
+    <template id="tpl-review">
+      <div class="page page--review">
+        <header class="topbar">
+          <div data-slot="brand"></div>
+          <div class="review-heading">
+            <h1 class="review-title" data-ref="title"></h1>
+            <p class="review-sources">
+              <span class="source">
+                <span class="source-key">Planned</span>
+                <span class="source-label" data-ref="plannedLabel"></span>
+              </span>
+              <span class="source">
+                <span class="source-key">Observed</span>
+                <span class="source-label" data-ref="observedLabel"></span>
+                <span class="badge badge--synthetic" data-ref="syntheticBadge" hidden>Synthetic survey</span>
+              </span>
+            </p>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" class="btn btn--ghost btn--small" data-ref="copyLink">Copy review link</button>
+            <a class="btn btn--ghost btn--small" href="/">New review</a>
+          </div>
+        </header>
+
+        <main id="main" class="review-layout" tabindex="-1">
+          <section class="viewer-column" aria-label="Floor comparison">
+            <div class="viewer-toolbar">
+              <div class="reveal-control" data-ref="revealGroup">
+                <label class="reveal-label" for="reveal">Reveal</label>
+                <span class="reveal-end" aria-hidden="true">Planned</span>
+                <input id="reveal" type="range" min="0" max="100" step="1" value="50" aria-valuetext="Planned left of the divider 50%, observed right 50%" />
+                <span class="reveal-end" aria-hidden="true">Observed</span>
+              </div>
+              <div class="toolbar-buttons">
+                <button type="button" id="reset-view" class="btn btn--small">Reset view</button>
+                <button type="button" id="view-toggle" class="btn btn--small" aria-pressed="false">Top-down plan</button>
+              </div>
+            </div>
+
+            <div id="viewer" class="viewer">
+              <div id="gallery" class="gallery" hidden>
+                <div class="corner corner--left" data-ref="cornerPlanned">
+                  <span class="corner-title">Planned</span>
+                  <span class="corner-sub" data-ref="cornerPlannedLabel"></span>
+                </div>
+                <div class="corner corner--right" data-ref="cornerObserved">
+                  <span class="corner-title">Observed</span>
+                  <span class="corner-sub" data-ref="cornerObservedLabel"></span>
+                  <span class="badge badge--synthetic" data-ref="cornerSynthetic" hidden>Synthetic survey</span>
+                </div>
+                <div id="divider" class="divider" aria-hidden="true">
+                  <span class="divider-knob">
+                    <svg viewBox="0 0 24 24" focusable="false"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </span>
+                </div>
+              </div>
+              <div id="topdown" class="topdown" hidden></div>
+              <div id="selection-label" class="selection-label" hidden></div>
+              <div class="viewer-loading" data-ref="loading" role="status">Building the splat scenes&hellip;</div>
+            </div>
+            <p id="viewer-notice" class="viewer-notice" role="status"></p>
+            <p class="viewer-hint" data-ref="hint">
+              Drag the divider or use the Reveal slider to compare. Drag to orbit, right-drag to pan, scroll to zoom.
+            </p>
+          </section>
+
+          <aside class="panel" aria-labelledby="findings-heading">
+            <div class="summary">
+              <p class="open-summary" aria-live="polite" aria-atomic="true">
+                <span id="open-count" class="open-count">0</span>
+                <span class="open-text" data-ref="openText">open findings</span>
+              </p>
+              <dl class="counts" data-ref="counts"></dl>
+              <p class="meta" data-ref="meta"></p>
+              <p class="signoff" data-ref="signoff" role="status" hidden>All findings accepted. The reset is ready to sign off.</p>
+            </div>
+
+            <div class="panel-section">
+              <h2 id="findings-heading" class="panel-heading">Findings</h2>
+              <p id="issues-help" class="issues-help">Up and Down arrows move between findings; selecting one flies the gallery to it.</p>
+              <ol id="issues" class="issues" aria-labelledby="findings-heading" aria-describedby="issues-help"></ol>
+              <p class="empty" data-ref="empty" hidden>
+                No discrepancies: every planned fixture was observed within 0.25&nbsp;m of its planned position.
+              </p>
+            </div>
+
+            <section class="detail panel-section" data-ref="detail" aria-labelledby="detail-heading" hidden>
+              <h2 id="detail-heading" class="panel-heading" data-ref="detailHeading"></h2>
+              <dl class="detail-list" data-ref="detailList"></dl>
+              <form class="note-form" data-ref="noteForm">
+                <label for="finding-note">Note for the punch list</label>
+                <textarea id="finding-note" rows="2" maxlength="500" data-ref="note" placeholder="For example: move back to plan position before opening"></textarea>
+                <div class="note-actions">
+                  <button type="submit" class="btn btn--small" data-ref="saveNote">Save note</button>
+                  <span class="note-status" data-ref="noteStatus" role="status"></span>
+                </div>
+              </form>
+            </section>
+
+            <div class="export panel-section">
+              <div class="export-buttons">
+                <a id="export-csv" class="btn btn--primary" download>Export punch list (CSV)</a>
+                <a id="export-json" class="btn btn--ghost" download>JSON</a>
+              </div>
+              <p class="export-note">The punch list contains every open finding, in report order.</p>
+              <p class="downloads">
+                Manifests:
+                <a data-ref="downloadPlanned" download="planned.json" href="#">planned.json</a>
+                &middot;
+                <a data-ref="downloadObserved" download="observed.json" href="#">observed.json</a>
+              </p>
+            </div>
+            <p class="action-error form-error" data-ref="actionError" role="alert"></p>
+          </aside>
+        </main>
+        <div class="sr-only" aria-live="polite" data-ref="live"></div>
+      </div>
+    </template>
+
+    <template id="tpl-message">
+      <div class="page page--message">
+        <header class="topbar topbar--landing">
+          <div data-slot="brand"></div>
+        </header>
+        <main id="main" class="message" tabindex="-1">
+          <h1 data-ref="heading"></h1>
+          <p data-ref="text"></p>
+          <a class="btn btn--primary" href="/">Go to Floorproof</a>
+        </main>
+      </div>
+    </template>
+  </body>
+</html>

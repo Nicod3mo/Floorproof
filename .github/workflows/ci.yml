@@ -1,0 +1,199 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Rust comparator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: compare
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install Rust 1.95.0
+        run: rustup toolchain install 1.95.0 --profile minimal -c rustfmt -c clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  server:
+    name: Go service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: server/go.sum
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Run gofmt on:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Demo manifests match the generator
+        run: |
+          go run ./cmd/gendemo -out demo
+          git diff --exit-code -- demo
+      - name: Install Rust 1.95.0
+        run: rustup toolchain install 1.95.0 --profile minimal
+      - name: Build the comparator
+        working-directory: compare
+        run: cargo build --release --locked
+      - name: Integration tests against the real comparator
+        env:
+          FLOORPROOF_COMPARE_BIN: ${{ github.workspace }}/compare/target/release/floorproof-compare
+        run: go test -count=1 ./...
+
+  web:
+    name: Web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  acceptance:
+    name: Image, smoke check and browser test
+    needs: [compare, server, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IMAGE: floorproof:ci
+      VOLUME: floorproof-ci-data
+      BASE_URL: http://localhost:9090
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: The Compose example is valid
+        run: docker compose config --quiet
+
+      - name: Build the image
+        run: docker build -t "$IMAGE" .
+
+      - name: Start it on a named volume with PORT=9090
+        run: |
+          wait_healthy() {
+            for _ in $(seq 1 60); do
+              curl -fsS "$BASE_URL/healthz" >/dev/null 2>&1 && return 0
+              sleep 1
+            done
+            echo "no healthy answer from $BASE_URL/healthz within 60 s" >&2
+            return 1
+          }
+          docker volume create "$VOLUME"
+          docker run -d --name floorproof -e PORT=9090 -p 9090:9090 -v "$VOLUME:/data" "$IMAGE"
+          wait_healthy
+          curl -fsS "$BASE_URL/healthz"
+          echo
+          # The command behind the image's HEALTHCHECK, run the way Docker runs it.
+          docker exec floorproof floorproof healthcheck
+
+      - name: Post-deploy smoke check
+        env:
+          SMOKE_REVIEW_FILE: ${{ runner.temp }}/review-id
+        run: bash scripts/smoke.sh "$BASE_URL"
+
+      - name: The accepted decision survives a restart and a new container
+        run: |
+          wait_healthy() {
+            for _ in $(seq 1 60); do
+              curl -fsS "$BASE_URL/healthz" >/dev/null 2>&1 && return 0
+              sleep 1
+            done
+            echo "no healthy answer from $BASE_URL/healthz within 60 s" >&2
+            return 1
+          }
+          id=$(cat "$RUNNER_TEMP/review-id")
+          check_review() {
+            curl -fsS "$BASE_URL/api/reviews/$id" |
+              jq -e '.open_count == 2 and .decisions["moved:PED-01"].status == "accepted"' >/dev/null || {
+                echo "review $id lost its accepted decision ($1)" >&2
+                exit 1
+              }
+            echo "review $id: moved:PED-01 accepted, open_count 2 ($1)"
+          }
+
+          docker restart floorproof
+          wait_healthy
+          check_review "after docker restart"
+
+          # A new container on the same volume, as after an upgrade. Fly mounts
+          # volumes owned by root, so hand this one to root first: the
+          # entrypoint must give it back to the app user before the server starts.
+          docker rm -f floorproof
+          docker run --rm -v "$VOLUME:/data" --entrypoint chown "$IMAGE" -R root:root /data
+          docker run -d --name floorproof -e PORT=9090 -p 9090:9090 -v "$VOLUME:/data" "$IMAGE"
+          wait_healthy
+          check_review "in a new container"
+          owner=$(docker exec floorproof stat -c '%U:%G' /data/floorproof.db)
+          test "$owner" = "app:app" || { echo "/data/floorproof.db is owned by $owner" >&2; exit 1; }
+          # The server itself runs as app (uid 10001), not as root.
+          docker exec floorproof grep -E '^Uid:[[:space:]]+10001[[:space:]]' /proc/1/status
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Browser smoke test
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: screenshots
+          path: web/test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Server logs
+        if: always()
+        run: |
+          docker inspect --format '{{json .State.Health}}' floorproof || true
+          docker logs floorproof || true

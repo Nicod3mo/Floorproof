@@ -1,0 +1,37 @@
+[package]
+name = "floorproof-compare"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Compares a planned and an observed store placement manifest and reports missing, added and moved fixtures."
+license = "MIT"
+repository = "https://github.com/Nicod3mo/Floorproof"
+publish = false
+
+[lib]
+name = "floorproof_compare"
+path = "src/lib.rs"
+
+[[bin]]
+name = "floorproof-compare"
+path = "src/main.rs"
+
+[dependencies]
+# Only the f64 vector types are needed.
+glam = { version = "0.34.3", default-features = false, features = ["std", "f64"] }
+serde = { version = "1.0.229", features = ["derive"] }
+# `float_roundtrip` parses every number to the closest double, as JavaScript and Go
+# do, so the comparator sees the same coordinates as the API and the UI.
+# `raw_value` lets the parser split the request into manifests and items without
+# copying them, so each part can be parsed, and blamed, on its own.
+serde_json = { version = "1.0.154", features = ["float_roundtrip", "raw_value"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+# `panic` stays "unwind" on purpose: main() turns a panic into exit status 1,
+# which the API reports as an internal comparator failure.

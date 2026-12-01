@@ -1,0 +1,28 @@
+# Keep the build context small and free of local state. The image builds
+# everything it ships from source.
+.git
+.github
+**/node_modules
+
+# Build output
+web/dist
+compare/target
+
+# Local databases (the server defaults to data/floorproof.db)
+data
+server/data
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.db-journal
+
+# Test output
+web/test-results
+web/playwright-report
+web/blob-report
+
+# Editor and OS files
+.vscode
+.idea
+**/.DS_Store
+**/*.log

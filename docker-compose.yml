@@ -1,0 +1,27 @@
+# Persistent-volume example. Reviews and their decisions live in the SQLite
+# database on the named volume floorproof-data, so they survive restarts,
+# `docker compose down` and image upgrades. Only `docker compose down -v` (or
+# `docker volume rm floorproof-data`) deletes them.
+#
+#   docker compose up -d --build
+#   open http://localhost:8080
+name: floorproof
+
+services:
+  floorproof:
+    build: .
+    image: floorproof:local
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      FLOORPROOF_DB: /data/floorproof.db
+    volumes:
+      - floorproof-data:/data
+    restart: unless-stopped
+
+volumes:
+  floorproof-data:
+    # A fixed name, so the backup commands in the README and a plain
+    # `docker run -v floorproof-data:/data ...` refer to the same volume.
+    name: floorproof-data

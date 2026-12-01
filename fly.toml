@@ -1,0 +1,45 @@
+# Fly.io: one machine with the SQLite database on a volume.
+#
+# Rename `app` to a name that is free on Fly before the first deploy (and use
+# the same name in the commands below).
+#
+# SQLite is a file on the volume and a volume belongs to exactly one machine,
+# so this app runs as a single machine in one region. Deploy with --ha=false so
+# Fly does not create a standby machine, and never scale past one machine.
+#
+#   fly volumes create floorproof_data --region iad --size 1
+#   fly deploy --ha=false
+#   bash scripts/smoke.sh https://floorproof.fly.dev
+app = "floorproof"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  FLOORPROOF_DB = "/data/floorproof.db"
+
+[[mounts]]
+  source = "floorproof_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The machine stops when idle and starts on the next request; the database
+  # stays on the volume in between.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

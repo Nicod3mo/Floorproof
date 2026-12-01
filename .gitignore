@@ -1,0 +1,25 @@
+# Dependencies and build output
+node_modules/
+dist/
+target/
+
+# Local SQLite data. The server defaults to data/floorproof.db relative to its
+# working directory; the patterns are anchored so a source directory named
+# "data" is never ignored by accident.
+/data/
+/server/data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+*.log
