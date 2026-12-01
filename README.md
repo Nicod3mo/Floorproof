@@ -1,5 +1,7 @@
 # Floorproof
 
+[![CI](https://github.com/Nicod3mo/Floorproof/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicod3mo/Floorproof/actions/workflows/ci.yml)
+
 Floorproof helps a retail rollout manager sign off a store reset. You load the planned floor and the
 observed floor, two placement manifests in the same coordinate frame, and get one 3D gallery with a reveal
 slider between them. Every discrepancy is listed: a fixture that is missing, one that was added, or one
